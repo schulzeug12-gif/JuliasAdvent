@@ -94,9 +94,6 @@ var messages = {
   24: "Write your message for December 24 here",
   25: "Write your message for December 25 here"
 };
-// =====================================================
-// (You don't need to change anything below this line.)
-// =====================================================
 
 var YEAR = 2026;
 
@@ -112,14 +109,14 @@ var colors = [
   "#CDB4DB", "#FF9F1C", "#06D6A0", "#B8E0D2", "#D4A373"
 ];
 
-// A door can be opened on its day in December, and every day after that, forever.
+
 function isUnlocked(day) {
   var now = new Date();
   var unlockDate = new Date(YEAR, 11, day); // month 11 = December
   return now >= unlockDate;
 }
 
-// Build the 25 boxes
+
 var grid = document.getElementById("grid");
 for (var i = 0; i < 25; i++) {
   var box = document.createElement("div");
@@ -136,13 +133,13 @@ for (var i = 0; i < 25; i++) {
   grid.appendChild(box);
 }
 
-// Clicking the door picture goes to the message
+
 document.getElementById("door-img").onclick = function () {
   var day = location.hash.split("-")[1];
   location.hash = "message-" + day;
 };
 
-// Show the right screen
+
 function showScreen() {
   var hash = location.hash.replace("#", "");
   var parts = hash.split("-");
