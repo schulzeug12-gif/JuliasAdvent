@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>advent calendar for Julia</title>
+<style>
+  body {
+    background: black;
+    color: #FFF9E3;
+    font-family: Georgia, serif;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 { color: #FFF9E3; }
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+  .box {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: bold;
+    color: black;
+    cursor: pointer;
+  }
+  #door-img {
+    max-width: 100%;
+    max-height: 75vh;
+    cursor: pointer;
+  }
+  #message-text {
+    font-size: 22px;
+    max-width: 600px;
+    margin: 40px auto;
+    white-space: pre-line;
+  }
+</style>
+</head>
+<body>
+
+<!-- SCREEN 1: the calendar -->
+<div id="calendar-screen">
+  <h1>advent calendar for Julia</h1>
+  <div id="grid"></div>
+</div>
+
+<!-- SCREEN 2: the door -->
+<div id="door-screen" style="display:none">
+  <h1>click to open</h1>
+  <img id="door-img" src="door.png" alt="door">
+</div>
+
+<!-- SCREEN 3: the message -->
+<div id="message-screen" style="display:none">
+  <div id="message-text"></div>
+</div>
+
+<script>
+// =====================================================
+// WRITE YOUR MESSAGES HERE
+// Type each message between the quote marks " ".
+// Message 1 shows behind door 1, message 2 behind door 2, and so on.
+// =====================================================
+var messages = {
+  1:  "Write your message for December 1 here",
+  2:  "Write your message for December 2 here",
+  3:  "Write your message for December 3 here",
+  4:  "Write your message for December 4 here",
+  5:  "Write your message for December 5 here",
+  6:  "Write your message for December 6 here",
+  7:  "Write your message for December 7 here",
+  8:  "Write your message for December 8 here",
+  9:  "Write your message for December 9 here",
+  10: "Write your message for December 10 here",
+  11: "Write your message for December 11 here",
+  12: "Write your message for December 12 here",
+  13: "Write your message for December 13 here",
+  14: "Write your message for December 14 here",
+  15: "Write your message for December 15 here",
+  16: "Write your message for December 16 here",
+  17: "Write your message for December 17 here",
+  18: "Write your message for December 18 here",
+  19: "Write your message for December 19 here",
+  20: "Write your message for December 20 here",
+  21: "Write your message for December 21 here",
+  22: "Write your message for December 22 here",
+  23: "Write your message for December 23 here",
+  24: "Write your message for December 24 here",
+  25: "Write your message for December 25 here"
+};
+// =====================================================
+// (You don't need to change anything below this line.)
+// =====================================================
+
+var YEAR = 2026;
+
+// The numbers in a mixed-up order (each number once)
+var order = [14, 3, 22, 9, 17, 1, 25, 11, 6, 19, 8, 23, 2, 15, 20, 5, 12, 24, 7, 18, 10, 21, 4, 16, 13];
+
+// 25 different colors
+var colors = [
+  "#E63946", "#F4A261", "#2A9D8F", "#E9C46A", "#8AB17D",
+  "#F28482", "#84A59D", "#F6BD60", "#B5838D", "#6D9DC5",
+  "#FFB4A2", "#90BE6D", "#F9844A", "#C77DFF", "#4CC9F0",
+  "#FF8FAB", "#43AA8B", "#FFD166", "#A8DADC", "#EF476F",
+  "#CDB4DB", "#FF9F1C", "#06D6A0", "#B8E0D2", "#D4A373"
+];
+
+// A door can be opened on its day in December, and every day after that, forever.
+function isUnlocked(day) {
+  var now = new Date();
+  var unlockDate = new Date(YEAR, 11, day); // month 11 = December
+  return now >= unlockDate;
+}
+
+// Build the 25 boxes
+var grid = document.getElementById("grid");
+for (var i = 0; i < 25; i++) {
+  var box = document.createElement("div");
+  box.className = "box";
+  box.style.background = colors[i];
+  box.textContent = order[i];
+  box.onclick = (function (day) {
+    return function () {
+      if (isUnlocked(day)) {
+        location.hash = "door-" + day;
+      }
+    };
+  })(order[i]);
+  grid.appendChild(box);
+}
+
+// Clicking the door picture goes to the message
+document.getElementById("door-img").onclick = function () {
+  var day = location.hash.split("-")[1];
+  location.hash = "message-" + day;
+};
+
+// Show the right screen
+function showScreen() {
+  var hash = location.hash.replace("#", "");
+  var parts = hash.split("-");
+  var screen = parts[0];
+  var day = parseInt(parts[1]);
+
+  document.getElementById("calendar-screen").style.display = "none";
+  document.getElementById("door-screen").style.display = "none";
+  document.getElementById("message-screen").style.display = "none";
+
+  if ((screen === "door" || screen === "message") && day >= 1 && day <= 25 && isUnlocked(day)) {
+    if (screen === "door") {
+      document.getElementById("door-screen").style.display = "block";
+    } else {
+      document.getElementById("message-text").textContent = messages[day];
+      document.getElementById("message-screen").style.display = "block";
+    }
+  } else {
+    document.getElementById("calendar-screen").style.display = "block";
+  }
+}
+
+window.onhashchange = showScreen;
+showScreen();
+</script>
+
+</body>
+</html>
