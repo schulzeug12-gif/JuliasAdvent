@@ -151,7 +151,7 @@ function showScreen() {
 
   if ((screen === "door" || screen === "message") && day >= 1 && day <= 25 && isUnlocked(day)) {
     if (screen === "door") {
-        document.getElementById("door-img").src = (day === 25) ? "door25.png" : "door.png";
+      document.getElementById("door-img").src = (day === 25) ? "door25.png" : "door.png";
       document.getElementById("door-screen").style.display = "block";
     } else {
       document.getElementById("message-text").textContent = messages[day];
