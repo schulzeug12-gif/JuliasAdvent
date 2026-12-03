@@ -52,7 +52,7 @@
   <div id="grid"></div>
 </div>
 
-  
+
 
 <div id="door-screen" style="display:none">
   <h1>tap to open</h1>
@@ -111,7 +111,7 @@ var colors = [
 
 function isUnlocked(day) {
   var now = new Date();
-  var unlockDate = new Date(YEAR, 11, day); 
+  var unlockDate = new Date(YEAR, 11, day);
   return now >= unlockDate;
 }
 
@@ -133,43 +133,152 @@ for (var i = 0; i < 25; i++) {
 }
 
 
+/* ------------------------------------------------------------------
+   Door-opened notifications
+   ------------------------------------------------------------------
+   The browser sends a small event to my serverless backend
+   (Cloudflare Worker), and the backend sends the email via Resend.
+   No email address or API key lives in this file.
 
-var NOTIFY_EMAIL = "jkahlert.25@gmail.com";
+   No cookies, localStorage, sessionStorage or fingerprinting are used.
+   Pending events are kept only in memory while the page is open.
+------------------------------------------------------------------- */
+
+
+var NOTIFY_ENDPOINT = "https://advent-notify.jkahlert-25.workers.dev";
+
+var RETRY_DELAYS_MS = [0, 1000, 3000, 7000];  
+var REQUEST_TIMEOUT_MS = 10000;
+
+
+var pendingNotifications = {};
+
+function makeEventId(day) {
+  var rand;
+  if (window.crypto && typeof window.crypto.randomUUID === "function") {
+    rand = window.crypto.randomUUID();
+  } else {
+    rand = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+  }
+  return "door-" + day + "-" + rand;
+}
+
+function buildNotificationBody(day, eventId) {
+  var tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  var now = new Date();
+  return JSON.stringify({
+    eventId: eventId,
+    door: day,
+    clickedAt: now.toISOString(),
+    visitorLocalTime: now.toLocaleString(),
+    visitorTimeZone: tz,
+    language: navigator.language || "",
+    screen: (window.screen ? screen.width + "x" + screen.height : "")
+  });
+}
+
+
+function postWithFetch(body) {
+  var controller = (typeof AbortController === "function") ? new AbortController() : null;
+  var timer = controller ? setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS) : null;
+
+  return fetch(NOTIFY_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=UTF-8" },
+    body: body,
+    keepalive: true,          
+    credentials: "omit",      // no cookies are ever sent
+    signal: controller ? controller.signal : undefined
+  }).then(function (res) {
+    if (timer) clearTimeout(timer);
+    if (!res.ok) {
+      return res.text().then(function (t) {
+        throw new Error("Server responded " + res.status + ": " + t);
+      });
+    }
+    return res;
+  }, function (err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+
+function sendBeaconFallback(eventId) {
+  var entry = pendingNotifications[eventId];
+  if (!entry || entry.beaconSent || !navigator.sendBeacon) return false;
+  try {
+    var blob = new Blob([entry.body], { type: "text/plain;charset=UTF-8" });
+    var queued = navigator.sendBeacon(NOTIFY_ENDPOINT, blob);
+    entry.beaconSent = queued;
+    if (!queued) console.error("[advent] sendBeacon could not queue event " + eventId);
+    return queued;
+  } catch (e) {
+    console.error("[advent] sendBeacon failed for " + eventId, e);
+    return false;
+  }
+}
+
+function attemptDelivery(eventId, attemptIndex) {
+  var entry = pendingNotifications[eventId];
+  if (!entry) return;
+
+  postWithFetch(entry.body).then(function () {
+    delete pendingNotifications[eventId];
+    console.info("[advent] Notification delivered for " + eventId);
+  }).catch(function (err) {
+    console.warn("[advent] Attempt " + (attemptIndex + 1) + " failed for " + eventId + ":", err);
+    var next = attemptIndex + 1;
+    if (next < RETRY_DELAYS_MS.length) {
+      setTimeout(function () { attemptDelivery(eventId, next); }, RETRY_DELAYS_MS[next]);
+    } else {
+      // Last resort: hand it to the browser's beacon queue.
+      var queued = sendBeaconFallback(eventId);
+      console.error("[advent] All fetch attempts failed for " + eventId +
+        (queued ? " - handed to sendBeacon as a last resort." : " - notification could not be sent."));
+      delete pendingNotifications[eventId];
+    }
+  });
+}
 
 function notifyDoorOpened(day) {
-  try {
-    fetch("https://formsubmit.co/ajax/" + NOTIFY_EMAIL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({
-        _subject: "Door " + day + " opened " + new Date().toLocaleString(),
-        _template: "table",
-        _captcha: "false",
-        door: day,
-        opened_at: new Date().toLocaleString()
-      }),
-      keepalive: true
-    }).catch(function () {});
-  } catch (e) {}
+  if (NOTIFY_ENDPOINT.indexOf("YOUR-SUBDOMAIN") !== -1) {
+    console.error("[advent] NOTIFY_ENDPOINT is not configured - no notification sent.");
+    return;
+  }
+  var eventId = makeEventId(day);
+  pendingNotifications[eventId] = {
+    body: buildNotificationBody(day, eventId),
+    beaconSent: false
+  };
+  attemptDelivery(eventId, 0);
 }
 
-
-function notifyVisit() {
-  fetch("https://formsubmit.co/ajax/" + NOTIFY_EMAIL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({
-      _subject: "Calendar visited " + new Date().toLocaleString(),
-      page: location.href,
-      device: navigator.userAgent
-    })
-  }).catch(function () {});
+// If the page is being hidden or closed while a notification is still
+// pending, also queue it with sendBeacon. Duplicates are harmless: the
+// backend uses eventId as an idempotency key, so only one email is sent.
+function flushPendingWithBeacon() {
+  for (var id in pendingNotifications) {
+    if (Object.prototype.hasOwnProperty.call(pendingNotifications, id)) {
+      sendBeaconFallback(id);
+    }
+  }
 }
-notifyVisit();
+window.addEventListener("pagehide", flushPendingWithBeacon);
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "hidden") flushPendingWithBeacon();
+});
+
+
+var doorClickHandled = false;
 
 document.getElementById("door-img").onclick = function () {
-  var day = location.hash.split("-")[1];
-  notifyDoorOpened(day);
+  var day = parseInt(location.hash.split("-")[1], 10);
+  if (!(day >= 1 && day <= 25) || !isUnlocked(day)) return;
+  if (!doorClickHandled) {
+    doorClickHandled = true;   // one notification per door opening (no double-click duplicates)
+    notifyDoorOpened(day);
+  }
   location.hash = "message-" + day;
 };
 
@@ -186,6 +295,7 @@ function showScreen() {
 
   if ((screen === "door" || screen === "message") && day >= 1 && day <= 25 && isUnlocked(day)) {
     if (screen === "door") {
+      doorClickHandled = false;
       document.getElementById("door-img").src = (day === 25) ? "door25.png" : "door.png";
       document.getElementById("door-screen").style.display = "block";
     } else {
