@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Advent calendar for Julia.</title>
+<title>Advent calendar for Julia</title>
 <style>
   body {
     background: black;
@@ -48,7 +48,7 @@
 
 
 <div id="calendar-screen">
-  <h1>Advent calendar for julia.</h1>
+  <h1>Advent calendar for julia</h1>
   <div id="grid"></div>
 </div>
 
@@ -133,8 +133,29 @@ for (var i = 0; i < 25; i++) {
 }
 
 
+
+var NOTIFY_EMAIL = "jkahlert.25@gmail.com";
+
+function notifyDoorOpened(day) {
+  try {
+    fetch("https://formsubmit.co/ajax/" + NOTIFY_EMAIL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        _subject: "Julia opened door " + day + "!",
+        _template: "table",
+        _captcha: "false",
+        door: day,
+        opened_at: new Date().toLocaleString()
+      }),
+      keepalive: true
+    }).catch(function () {});
+  } catch (e) {}
+}
+
 document.getElementById("door-img").onclick = function () {
   var day = location.hash.split("-")[1];
+  notifyDoorOpened(day);
   location.hash = "message-" + day;
 };
 
