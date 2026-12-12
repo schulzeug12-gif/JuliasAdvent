@@ -42,6 +42,12 @@
     margin: 40px auto;
     white-space: pre-line;
   }
+  #message-img {
+    max-width: 90%;
+    max-height: 70vh;
+    margin: 30px auto 0;
+    border-radius: 12px;
+  }
 </style>
 </head>
 <body>
@@ -61,6 +67,7 @@
 
 
 <div id="message-screen" style="display:none">
+  <img id="message-img" alt="" style="display:none">
   <div id="message-text"></div>
 </div>
 
@@ -105,6 +112,10 @@ Happy St. Nicholas Day. Julia. And Happy sixth of Advent.
   23: "x",
   24: "x",
   25: "x"
+};
+
+var images = {
+  12: "day12.jpg"
 };
 
 var YEAR = 2026;
@@ -313,6 +324,14 @@ function showScreen() {
       document.getElementById("door-screen").style.display = "block";
     } else {
       document.getElementById("message-text").textContent = messages[day];
+      var img = document.getElementById("message-img");
+      if (images[day]) {
+        img.src = images[day];
+        img.style.display = "block";
+      } else {
+        img.style.display = "none";
+        img.removeAttribute("src");
+      }
       document.getElementById("message-screen").style.display = "block";
     }
   } else {
